@@ -13,7 +13,7 @@ type NextExplorerManifest = T.SDKManifest & {
   volumes: ['data']
 }
 
-export const nextexplorerVersionRange = '>=3.1.0:0 && <4.0.0:0'
+export const nextexplorerVersionRange = '>=3.1.0:0'
 
 // `libraryPath` is a folder in NextExplorer's `data` volume holding the
 // library; null keeps it on this package's own `books` volume.
