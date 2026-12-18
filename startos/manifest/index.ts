@@ -18,7 +18,7 @@ export const manifest = setupManifest({
     // Docker Hub was last updated in 2017. Confirmed on Docker Hub 2026-10-12:
     // amd64 + arm64.
     'calibre-web': {
-      source: { dockerTag: 'linuxserver/calibre-web:0.6.27-ls405' },
+      source: { dockerTag: 'linuxserver/calibre-web:0.6.28-ls414' },
       arch: ['x86_64', 'aarch64'],
     },
   },
