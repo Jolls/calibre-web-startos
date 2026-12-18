@@ -19,7 +19,7 @@ export const nextexplorerVersionRange = '>=3.1.0:0'
 // library; null keeps it on this package's own `books` volume.
 export const dataMounts = (libraryPath: string | null) => {
   const mounts = sdk.Mounts.of().mountVolume({
-    volumeId: 'config',
+    volume: sdk.volumes.config,
     subpath: null,
     mountpoint: '/config',
     readonly: false,
@@ -33,7 +33,7 @@ export const dataMounts = (libraryPath: string | null) => {
         readonly: false,
       })
     : mounts.mountVolume({
-        volumeId: 'books',
+        volume: sdk.volumes.books,
         subpath: null,
         mountpoint: '/books',
         readonly: false,
