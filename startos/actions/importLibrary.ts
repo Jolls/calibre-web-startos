@@ -78,7 +78,9 @@ export const importLibrary = sdk.Action.withInput(
     const installed = !!(await sdk
       .getStatus(effects, { packageId: 'nextexplorer' })
       .const())
-    const linked = !!(await storeJson.read((s) => s.libraryPath).const(effects))
+    const linked = !!(await storeJson
+      .read((s) => s.libraryPath ?? s.sharedVolumeId)
+      .const(effects))
     return {
       name: i18n('Import Library'),
       description: i18n(
@@ -125,6 +127,13 @@ export const importLibrary = sdk.Action.withInput(
   async () => null,
 
   async ({ effects, input }) => {
+    if (await storeJson.read((s) => s.sharedVolumeId).once()) {
+      throw new Error(
+        i18n(
+          'Calibre-Web is storing its library on a shared volume, so there is nothing to import. Set the library location back to Calibre-Web storage first.',
+        ),
+      )
+    }
     if (await storeJson.read((s) => s.libraryPath).once()) {
       throw new Error(
         i18n(

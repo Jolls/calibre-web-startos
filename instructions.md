@@ -33,6 +33,27 @@ To bring a library you already have onto Calibre-Web:
 
 The import checks the copy before replacing anything, and your uploaded folder is left as it was; delete it once you're happy. Only the library comes across, not another Calibre-Web's users or settings.
 
+## Keeping the library on a shared volume
+
+To keep the library on a StartOS shared volume, such as a folder on an attached drive that other services or devices also use:
+
+1. Give Calibre-Web **read/write** access to the volume under **Shared Volumes** in StartOS. A network share can't hold the library, because Calibre's database can be damaged on one.
+2. Run **Set Library Location**, choose **Shared volume**, pick the volume, and enter a subfolder such as `Calibre Library`, or leave it empty to use the whole volume.
+3. An empty or new folder receives a copy of your current library. A folder that already holds a Calibre library is used as it is. If you uploaded it through Nextcloud, also switch on **Let Calibre-Web write to this library**, because only Nextcloud can write to files it uploads; libraries uploaded through NextExplorer don't need this. Run the action again with the switch on if you later add files to the library through Nextcloud.
+4. Start Calibre-Web.
+
+If Calibre-Web loses access to the volume, or the volume is disconnected, Calibre-Web stays stopped and its **Library** check says why. A library on a shared volume is not part of Calibre-Web's backups.
+
+## Switching to a different library
+
+To swap one library for another, keep Calibre-Web installed: uninstalling also deletes its users, shelves and settings.
+
+1. Put the new library on a shared volume that Calibre-Web has **read/write** access to, or in NextExplorer, and wait for the copy to finish.
+2. Stop Calibre-Web and run **Set Library Location**. Enter the folder that holds the new library's `metadata.db`; if that file is at the top of a shared volume, clear **Subfolder**.
+3. Start Calibre-Web.
+
+This works even if the old library has already been deleted. If the folder you entered has no `metadata.db`, the action copies the current library there if it still can, or stops with an error; either way it lists the Calibre libraries it found nearby, so check the message for a mistyped folder name. Books on your shelves, read status and download history are cleared, because they refer to the old library's books; users and settings stay.
+
 ## Keeping the library in NextExplorer
 
 By default the library lives on Calibre-Web's own storage. To keep it in a NextExplorer folder instead, where Nextcloud can show it and desktop Calibre can open it:
@@ -43,4 +64,4 @@ By default the library lives on Calibre-Web's own storage. To keep it in a NextE
 
 Only one program should write the library at a time. Stop Calibre-Web before you work on the library in desktop Calibre, wait for it to finish syncing, and start Calibre-Web again afterwards.
 
-The library in NextExplorer is backed up with NextExplorer, not with Calibre-Web. Run **Set Library Location** again and choose **Calibre-Web storage** to go back. That uses the older copy still on Calibre-Web's storage, without any changes you made while the library was in NextExplorer.
+The library in NextExplorer is backed up with NextExplorer, not with Calibre-Web. Run **Set Library Location** again and choose **Calibre-Web storage** to go back, from NextExplorer or a shared volume. That uses the older copy still on Calibre-Web's storage, without any changes you made to the library while it was elsewhere.
