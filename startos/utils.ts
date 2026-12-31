@@ -16,14 +16,26 @@ type NextExplorerManifest = T.SDKManifest & {
 export const nextexplorerVersionRange = '>=3.1.0:0'
 
 // `libraryPath` is a folder in NextExplorer's `data` volume holding the
-// library; null keeps it on this package's own `books` volume.
-export const dataMounts = (libraryPath: string | null) => {
+// library; `volume` is a folder on a granted shared volume; with neither the
+// library stays on this package's own `books` volume.
+export const dataMounts = (
+  libraryPath: string | null,
+  volume: { id: string; subpath: string | null } | null = null,
+) => {
   const mounts = sdk.Mounts.of().mountVolume({
-    volumeId: 'config',
+    volume: sdk.volumes.config,
     subpath: null,
     mountpoint: '/config',
     readonly: false,
   })
+  if (volume) {
+    return mounts.mountSharedVolume({
+      id: volume.id,
+      subpath: volume.subpath,
+      mountpoint: '/books',
+      readonly: false,
+    })
+  }
   return libraryPath
     ? mounts.mountDependency<NextExplorerManifest>({
         dependencyId: 'nextexplorer',
@@ -33,7 +45,7 @@ export const dataMounts = (libraryPath: string | null) => {
         readonly: false,
       })
     : mounts.mountVolume({
-        volumeId: 'books',
+        volume: sdk.volumes.books,
         subpath: null,
         mountpoint: '/books',
         readonly: false,
@@ -73,6 +85,11 @@ export const isNextExplorerInstalled = async (effects: T.Effects) =>
 export const validLibraryFolder = (folder: string) =>
   /^[^/.][^/]*(\/[^/.][^/]*)*$/.test(folder) &&
   !folder.split('/').includes('_users')
+
+// Calibre's database is not safe on a network share, so a library may live on
+// the server's data drive or an attached drive only.
+export const usableForLibrary = (volume: T.GrantedSharedVolume) =>
+  !volume.readonly && volume.kind !== 'network'
 
 export const formatBytes = (bytes: number) => {
   const units = ['B', 'kB', 'MB', 'GB', 'TB']
