@@ -3,7 +3,7 @@ import { nextexplorerDescription } from './manifest/i18n'
 import { sdk } from './sdk'
 import { nextexplorerVersionRange } from './utils'
 
-// Required only while the library is stored in a NextExplorer folder. `exists`,
+// Required only while the library is in, or on its way to, a NextExplorer folder. `exists`,
 // not `running`: Calibre-Web needs the volume on disk to mount, not the service.
 export const dependencies = sdk.Dependencies.of().addDependency(
   sdk.Dependency.optional('nextexplorer', {
@@ -15,6 +15,8 @@ export const dependencies = sdk.Dependencies.of().addDependency(
     versionRange: nextexplorerVersionRange,
     kind: 'exists',
     enabled: async ({ effects }) =>
-      !!(await storeJson.read((s) => s.libraryPath).const(effects)),
+      !!(await storeJson
+        .read((s) => s.libraryPath ?? s.pendingLibrary?.libraryPath)
+        .const(effects)),
   }),
 )

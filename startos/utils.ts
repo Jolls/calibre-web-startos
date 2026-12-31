@@ -15,24 +15,30 @@ type NextExplorerManifest = T.SDKManifest & {
 
 export const nextexplorerVersionRange = '>=3.1.0:0'
 
-// `libraryPath` is a folder in NextExplorer's `data` volume holding the
-// library; `volume` is a folder on a granted shared volume; with neither the
-// library stays on this package's own `books` volume.
-export const dataMounts = (
-  libraryPath: string | null,
-  volume: { id: string; subpath: string | null } | null = null,
-) => {
-  const mounts = sdk.Mounts.of().mountVolume({
+type LibraryVolume = { id: string; subpath: string | null }
+
+const configMounts = () =>
+  sdk.Mounts.of().mountVolume({
     volume: sdk.volumes.config,
     subpath: null,
     mountpoint: '/config',
     readonly: false,
   })
+
+// `libraryPath` is a folder in NextExplorer's `data` volume holding the
+// library; `volume` is a folder on a granted shared volume; with neither the
+// library stays on this package's own `books` volume.
+const mountLibrary = (
+  mounts: ReturnType<typeof configMounts>,
+  libraryPath: string | null,
+  volume: LibraryVolume | null,
+  mountpoint: string,
+) => {
   if (volume) {
     return mounts.mountSharedVolume({
       id: volume.id,
       subpath: volume.subpath,
-      mountpoint: '/books',
+      mountpoint,
       readonly: false,
     })
   }
@@ -41,16 +47,34 @@ export const dataMounts = (
         dependencyId: 'nextexplorer',
         volumeId: 'data',
         subpath: libraryPath,
-        mountpoint: '/books',
+        mountpoint,
         readonly: false,
       })
     : mounts.mountVolume({
         volume: sdk.volumes.books,
         subpath: null,
-        mountpoint: '/books',
+        mountpoint,
         readonly: false,
       })
 }
+
+export const dataMounts = (
+  libraryPath: string | null,
+  volume: LibraryVolume | null = null,
+) => mountLibrary(configMounts(), libraryPath, volume, '/books')
+
+// The library in use at /books and the folder it is copied to at /target.
+export const copyMounts = (
+  libraryPath: string | null,
+  volume: LibraryVolume | null,
+  target: { libraryPath: string | null; volume: LibraryVolume | null },
+) =>
+  mountLibrary(
+    dataMounts(libraryPath, volume),
+    target.libraryPath,
+    target.volume,
+    '/target',
+  )
 
 const passwordClasses = [/[a-z]/, /[A-Z]/, /[0-9]/, /[!@#%*?]/]
 

@@ -82,10 +82,19 @@ const dict = {
   'Calibre-Web is storing its library on a shared volume, so there is nothing to import. Set the library location back to Calibre-Web storage first.': 67,
   'Calibre libraries found: ${folders}.': 68,
   'the top of the volume (leave Subfolder empty)': 69,
-  '${path} had no Calibre library, so a copy of the current library was put there. If you meant to use a library you already have, check the folder name and run this action again.': 70,
+  '${path} has no Calibre library, so the current library is copied there when you start Calibre-Web. A large library can take a long time. Library Copy on the service page shows the progress, and Calibre-Web opens when the copy is finished. If you meant to use a library you already have, check the folder name and run this action again.': 70,
   'Let Calibre-Web write to this library': 71,
   'Changes the file permissions of the library folder and everything in it so that every service with access to the volume can write to it. Needed when the library was uploaded through Nextcloud, whose files only Nextcloud can write to. The owner and the contents of the files stay the same.': 72,
   'Calibre-Web still cannot write to that library after changing its file permissions. Check that the drive is not read-only.': 73,
+  'Start Calibre-Web to Copy the Library': 74,
+  'Library Copy': 75,
+  'Copied ${done} of ${total}. Calibre-Web opens when the copy is finished. If you stop it, the copy continues the next time it starts.': 76,
+  'The library cannot be copied, because the shared volume chosen for it is missing, read-only, or not available. Reconnect it or give Calibre-Web read/write access again, or run Set Library Location to choose another place.': 77,
+  'Library Copied': 78,
+  'Calibre-Web now uses the library in ${path}. The previous library was left where it was.': 79,
+  'Library Copy Failed': 80,
+  'The library could not be copied to ${path}, so Calibre-Web still uses the previous one. Delete the partial copy in that folder before you try again.': 81,
+  'Switching to a different library permanently clears what Calibre-Web itself stores about books: the books on each shelf, read marks, archived books, bookmarks, download history, and Kobo progress. It also unlinks the Calibre column used for read status. Switching back does not restore them. Everything in the Calibre library itself is kept, including its custom columns, and so are users and shelf names. Moving the same library to a new place clears nothing.': 82,
 } as const
 
 /**

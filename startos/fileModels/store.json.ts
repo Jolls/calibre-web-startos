@@ -8,6 +8,16 @@ const shape = z.looseObject({
   // on it; null keeps the library elsewhere.
   sharedVolumeId: z.string().nullable().catch(null),
   sharedVolumeSubpath: z.string().catch('Calibre Library'),
+  // Where main copies the library before it starts Calibre-Web there; the
+  // three keys above keep naming the library in use until the copy is done.
+  pendingLibrary: z
+    .looseObject({
+      libraryPath: z.string().nullable().catch(null),
+      sharedVolumeId: z.string().nullable().catch(null),
+      sharedVolumeSubpath: z.string().catch(''),
+    })
+    .nullable()
+    .catch(null),
 })
 
 export const defaultStore = shape.parse({})

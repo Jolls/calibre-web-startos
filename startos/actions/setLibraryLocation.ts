@@ -14,19 +14,23 @@ import {
 const { InputSpec, Value, Variants } = sdk
 
 // The library being left is at $CURRENT, the one being adopted at $TARGET
-// (empty for Calibre-Web storage). An empty folder receives a copy of the
-// current library; a folder that already holds a Calibre library is used as it
-// is. Every check runs on a copy of its metadata.db. $LOCATION, when set, must
-// already exist. $FIX=1 first makes a library adopted on a shared volume
-// writable by everyone, keeping its owner. $OWN=1 hands the whole library to Calibre-Web's user; a
-// library adopted on a shared volume keeps its owner and must already be
-// writable by that user. Exit codes: 10 no library to use, 12 failed database
-// check, 13 book files missing, 14 folder holds other files, 15 not writable,
-// 16 no such NextExplorer location, 17 no library in the folder and the
-// current one unreachable. 14 and 17 print the libraries found under $ROOT. Success
-// prints the book count, whether a copy was made, and then those libraries.
+// (empty for Calibre-Web storage). An empty folder is to receive a copy of the
+// current library, which main makes at the next start because StartOS stops
+// waiting for an action after two minutes; a folder that already holds a
+// Calibre library is used as it is. Every check runs on a copy of the
+// metadata.db of the library that will be used. $RESUME=1 means $TARGET may
+// hold part of an earlier copy. $LOCATION, when set, must already exist.
+// $FIX=1 first makes a library adopted on a shared volume writable by
+// everyone, keeping its owner. $OWN=1 hands the whole library to Calibre-Web's
+// user; a library adopted on a shared volume keeps its owner and must already
+// be writable by that user. Exit codes: 10 no library to use, 12 failed
+// database check, 13 book files missing, 14 folder holds other files, 15 not
+// writable, 16 no such NextExplorer location, 17 no library in the folder and
+// the current one unreachable. 14 and 17 print the libraries found under
+// $ROOT. Success prints the book count, whether a copy is needed, and then
+// those libraries.
 const switchScript = `set -eu
-COPIED=0
+COPY=0
 libraries() (
   cd "$ROOT"
   find . -maxdepth 5 \\( -name '.?*' -o -path ./_users \\) -prune -o -type f -name metadata.db -print 2>/dev/null | head -n 5 | sed 's|/metadata.db$||; s|^\\./||'
@@ -34,33 +38,34 @@ libraries() (
 FOUND=
 if [ -n "$TARGET" ]; then
   if [ -n "$LOCATION" ]; then [ -d "$LOCATION" ] || exit 16; fi
-  if [ ! -f "$TARGET/metadata.db" ]; then
-    if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ]; then libraries >&2; exit 14; fi
+  if [ "$RESUME" = 1 ] || [ ! -f "$TARGET/metadata.db" ]; then
+    if [ "$RESUME" = 0 ] && [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ]; then libraries >&2; exit 14; fi
     { [ -n "$CURRENT" ] && [ -f "$CURRENT/metadata.db" ]; } || { libraries >&2; exit 17; }
     FOUND=$(libraries)
     mkdir -p "$TARGET"
-    cp -a --reflink=auto "$CURRENT/." "$TARGET/"
-    COPIED=1
+    COPY=1
   fi
 else
   TARGET=/books
 fi
-[ -f "$TARGET/metadata.db" ] || exit 10
+LIBRARY=$TARGET
+if [ "$COPY" = 1 ]; then LIBRARY=$CURRENT; fi
+[ -f "$LIBRARY/metadata.db" ] || exit 10
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-cp "$TARGET/metadata.db" "$TMP/metadata.db"
+cp "$LIBRARY/metadata.db" "$TMP/metadata.db"
 cd "$TMP"
 [ "$(sqlite3 metadata.db 'pragma integrity_check')" = ok ] || exit 12
 [ "$(sqlite3 metadata.db "select count(*) from sqlite_master where type = 'table' and name in ('books', 'authors', 'data', 'library_id')")" = 4 ] || exit 12
-cd "$TARGET"
+cd "$LIBRARY"
 missing=$(sqlite3 "$TMP/metadata.db" "select books.path || '/' || data.name || '.' || lower(data.format) from data join books on books.id = data.book" | while IFS= read -r f; do [ -f "$f" ] || printf '%s\\n' "$f"; done)
 if [ -n "$missing" ]; then
   echo "$missing" | wc -l >&2
   echo "$missing" | head -n 3 >&2
   exit 13
 fi
-if [ "$TARGET" != /books ]; then
-  if [ "$OWN" = 1 ] || [ "$COPIED" = 1 ]; then
+if [ "$COPY" = 0 ] && [ "$TARGET" != /books ]; then
+  if [ "$OWN" = 1 ]; then
     chown -R ${appUid}:${appUid} "$TARGET"
   else
     if [ "$FIX" = 1 ]; then chmod -R a+rwX "$TARGET" || true; fi
@@ -70,10 +75,10 @@ fi
 NEWID=$(sqlite3 "$TMP/metadata.db" 'select uuid from library_id')
 OLDID=$(sqlite3 /config/app.db 'select config_calibre_uuid from settings' 2>/dev/null || true)
 if [ "$NEWID" != "$OLDID" ]; then
-  sqlite3 /config/app.db "delete from archived_book; delete from book_read_link; delete from book_shelf_link; delete from bookmark; delete from downloads; delete from kobo_bookmark; delete from kobo_reading_state; delete from kobo_statistics; delete from kobo_synced_books; delete from thumbnail;"
+  sqlite3 /config/app.db "delete from archived_book; delete from book_read_link; delete from book_shelf_link; delete from bookmark; delete from downloads; delete from kobo_bookmark; delete from kobo_reading_state; delete from kobo_statistics; delete from kobo_synced_books; delete from thumbnail; update settings set config_read_column = 0, config_restricted_column = 0;"
 fi
 sqlite3 "$TMP/metadata.db" 'select count(*) from books'
-echo "$COPIED"
+echo "$COPY"
 printf '%s\\n' "$FOUND"`
 
 const subfolderPattern = '[^/.][^/]*(/[^/.][^/]*)*'
@@ -95,7 +100,8 @@ const foundLibraries = (lines: string[]) => {
 const inputSpec = async ({ effects }: { effects: T.Effects }) => {
   const store = (await storeJson.read().once()) ?? defaultStore
   const grants = await sdk.getSharedVolumes(effects).once()
-  const current = grants.find((v) => v.id === store.sharedVolumeId)
+  const chosen = store.pendingLibrary ?? store
+  const current = grants.find((v) => v.id === chosen.sharedVolumeId)
 
   return InputSpec.of({
     location: Value.union({
@@ -103,9 +109,9 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
       description: i18n(
         'An existing Calibre library in the chosen folder is used as it is. An empty folder receives a copy of the current library. Stop using desktop Calibre on a shared library whenever Calibre-Web is running: two programs writing the same metadata.db can lose changes.',
       ),
-      default: store.sharedVolumeId
+      default: chosen.sharedVolumeId
         ? 'volume'
-        : store.libraryPath
+        : chosen.libraryPath
           ? 'nextexplorer'
           : 'local',
       variants: Variants.of({
@@ -136,7 +142,9 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
                 'The folder on the shared volume that holds the library, for example Calibre Library. Leave it empty to use the whole volume. It is created if it does not exist.',
               ),
               required: false,
-              default: store.sharedVolumeSubpath,
+              default: chosen.sharedVolumeId
+                ? chosen.sharedVolumeSubpath
+                : store.sharedVolumeSubpath,
               placeholder: defaultStore.sharedVolumeSubpath,
               patterns: [
                 {
@@ -165,7 +173,7 @@ const inputSpec = async ({ effects }: { effects: T.Effects }) => {
                 'The folder inside NextExplorer, starting from one of its locations, for example Files/Calibre Library. It is created if it does not exist.',
               ),
               required: true,
-              default: store.libraryPath ?? 'Files/Calibre Library',
+              default: chosen.libraryPath ?? 'Files/Calibre Library',
               patterns: [
                 {
                   regex: subfolderPattern,
@@ -190,7 +198,9 @@ export const setLibraryLocation = sdk.Action.withInput(
     description: i18n(
       "Chooses where the Calibre library is stored: on Calibre-Web's own storage, on a StartOS shared volume, or in a NextExplorer folder, which Nextcloud can show through External Storage. This action can only run while Calibre-Web is stopped; the change takes effect the next time it starts.",
     ),
-    warning: null,
+    warning: i18n(
+      'Switching to a different library permanently clears what Calibre-Web itself stores about books: the books on each shelf, read marks, archived books, bookmarks, download history, and Kobo progress. It also unlinks the Calibre column used for read status. Switching back does not restore them. Everything in the Calibre library itself is kept, including its custom columns, and so are users and shelf names. Moving the same library to a new place clears nothing.',
+    ),
     allowedStatuses: 'only-stopped',
     group: null,
     visibility: 'enabled',
@@ -305,6 +315,18 @@ export const setLibraryLocation = sdk.Action.withInput(
         ? `/import/${currentPath}`
         : '/books'
 
+    const destination = {
+      libraryPath: folder,
+      sharedVolumeId: target?.grant.id ?? null,
+      ...(target ? { sharedVolumeSubpath: target.subfolder } : {}),
+    }
+    const pending = store.pendingLibrary
+    const resume =
+      !!pending &&
+      pending.libraryPath === destination.libraryPath &&
+      pending.sharedVolumeId === destination.sharedVolumeId &&
+      (!target || pending.sharedVolumeSubpath === target.subfolder)
+
     const res = await sdk.SubContainer.withTemp(
       effects,
       { imageId: 'calibre-web' },
@@ -325,6 +347,7 @@ export const setLibraryLocation = sdk.Action.withInput(
             CURRENT: current,
             OWN: folder ? '1' : '0',
             FIX: fixPermissions ? '1' : '0',
+            RESUME: resume ? '1' : '0',
           },
         }),
     )
@@ -370,22 +393,27 @@ export const setLibraryLocation = sdk.Action.withInput(
       )
     }
 
-    const [books, copied, ...others] = String(res.stdout).trim().split('\n')
+    const [books, copy, ...others] = String(res.stdout).trim().split('\n')
+    const copying = copy === '1'
 
-    await storeJson.merge(effects, {
-      libraryPath: folder,
-      sharedVolumeId: target?.grant.id ?? null,
-      ...(target ? { sharedVolumeSubpath: target.subfolder } : {}),
-    })
+    await storeJson.merge(
+      effects,
+      copying
+        ? { pendingLibrary: { sharedVolumeSubpath: '', ...destination } }
+        : { ...destination, pendingLibrary: null },
+    )
 
     return {
       version: '1',
-      title: i18n('Library Location Updated'),
-      message:
-        i18n('Calibre-Web will use this library the next time it starts.') +
-        (copied === '1'
-          ? ` ${i18n('${path} had no Calibre library, so a copy of the current library was put there. If you meant to use a library you already have, check the folder name and run this action again.', { path })}${foundLibraries(others)}`
-          : ''),
+      title: copying
+        ? i18n('Start Calibre-Web to Copy the Library')
+        : i18n('Library Location Updated'),
+      message: copying
+        ? i18n(
+            '${path} has no Calibre library, so the current library is copied there when you start Calibre-Web. A large library can take a long time. Library Copy on the service page shows the progress, and Calibre-Web opens when the copy is finished. If you meant to use a library you already have, check the folder name and run this action again.',
+            { path },
+          ) + foundLibraries(others)
+        : i18n('Calibre-Web will use this library the next time it starts.'),
       result: {
         type: 'group',
         value: [

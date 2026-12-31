@@ -48,7 +48,7 @@ cd /
 find /books -mindepth 1 -maxdepth 1 ! -name .import-staging -exec rm -rf {} +
 find "$STAGE" -mindepth 1 -maxdepth 1 -exec mv -t /books {} +
 chown -R ${appUid}:${appUid} /books
-sqlite3 /config/app.db "delete from archived_book; delete from book_read_link; delete from book_shelf_link; delete from bookmark; delete from downloads; delete from kobo_bookmark; delete from kobo_reading_state; delete from kobo_statistics; delete from kobo_synced_books; delete from thumbnail;"
+sqlite3 /config/app.db "delete from archived_book; delete from book_read_link; delete from book_shelf_link; delete from bookmark; delete from downloads; delete from kobo_bookmark; delete from kobo_reading_state; delete from kobo_statistics; delete from kobo_synced_books; delete from thumbnail; update settings set config_read_column = 0, config_restricted_column = 0;"
 echo "$(sqlite3 /books/metadata.db 'select count(*) from books') $(du -sb /books | cut -f1)"`
 
 type Found = { dir: string; count: string }
@@ -79,7 +79,7 @@ export const importLibrary = sdk.Action.withInput(
       .getStatus(effects, { packageId: 'nextexplorer' })
       .const())
     const linked = !!(await storeJson
-      .read((s) => s.libraryPath ?? s.sharedVolumeId)
+      .read((s) => s.libraryPath ?? s.sharedVolumeId ?? s.pendingLibrary)
       .const(effects))
     return {
       name: i18n('Import Library'),
